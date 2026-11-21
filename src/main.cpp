@@ -64,7 +64,7 @@ bool DumpLLVMIRIfNeeded(int argc, char *argv[]) {
     return false;
 }
 
-// --verify[=xgboost|sklearn] [--models=a,b] [--configs=x,y] [--out=dir] [--data-dir=dir]
+// --verify[=xgboost|sklearn] [--configs=x,y] [--out=dir]  (plus the model selection flags)
 // Returns the number of failing (model, config) pairs, so it can gate CI.
 bool RunVerifyIfNeeded(int argc, char *argv[], int &failures) {
     std::string suite;
@@ -77,14 +77,10 @@ bool RunVerifyIfNeeded(int argc, char *argv[], int &failures) {
             requested = true;
         else if (arg.rfind("--verify=", 0) == 0)
             requested = true, suite = value("--verify=");
-        else if (arg.rfind("--models=", 0) == 0)
-            filter.models = value("--models=");
         else if (arg.rfind("--configs=", 0) == 0)
             filter.configs = value("--configs=");
         else if (arg.rfind("--out=", 0) == 0)
             filter.outDir = value("--out=");
-        else if (arg.rfind("--data-dir=", 0) == 0)
-            filter.dataDir = value("--data-dir=");
     }
     if (!requested)
         return false;
@@ -97,8 +93,22 @@ bool RunVerifyIfNeeded(int argc, char *argv[], int &failures) {
     return true;
 }
 
+// --data-dir=<dir> [--models=a,b]: which models every mode below runs (see
+// test/models.h). Default: the regression set in data/.
+void ParseModelSelection(int argc, char *argv[]) {
+    auto &sel = test::GetModelSelection();
+    for (int32_t i = 1; i < argc; i++) {
+        std::string arg(argv[i]);
+        if (arg.rfind("--data-dir=", 0) == 0)
+            sel.dataDir = arg.substr(std::string("--data-dir=").size());
+        else if (arg.rfind("--models=", 0) == 0)
+            sel.models = arg.substr(std::string("--models=").size());
+    }
+}
+
 int main(int argc, char *argv[])
 {
+    ParseModelSelection(argc, argv);
     if (int failures; RunVerifyIfNeeded(argc, argv, failures))
         return failures ? 1 : 0;
     if (RunCorrectnessTestIfNeeded(argc, argv))

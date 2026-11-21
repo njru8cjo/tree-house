@@ -12,7 +12,9 @@ namespace Treehierarchy
 {
     namespace test
     {
-        const std::string modelNames[] = {"adult", "bank", "letter", "magic", "satlog", "spambase", "wine-quality", "sensorless"};
+        // Regression set in data/; the full benchmark suite is the separate tree-bench
+        // repo (run it with --data-dir=../tree-bench).
+        const std::string modelNames[] = {"adult", "satlog"};
         const int32_t NUM_RUNS = 10000;
 
         static std::string GetRepoPath()
@@ -99,9 +101,9 @@ namespace Treehierarchy
         void RunSKlearnNonOptimizeTests()
         {
             std::puts("Running Without Optimize...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("sklearn_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/sklearn_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
 
@@ -116,9 +118,9 @@ namespace Treehierarchy
         void RunSKlearnSwapOptimizeTests()
         {
             std::puts("Running Swap Optimize...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("sklearn_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/sklearn_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
 
@@ -134,9 +136,9 @@ namespace Treehierarchy
         void RunSKlearnFlintOptimizeTests()
         {
             std::puts("Running Flint Optimize...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("sklearn_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/sklearn_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
 
@@ -152,9 +154,9 @@ namespace Treehierarchy
         void RunSKlearnOptimizeTests()
         {
             std::puts("Running Optimize...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("sklearn_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/sklearn_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
 
@@ -172,9 +174,9 @@ namespace Treehierarchy
         void RunSKlearnCorrectnessTests()
         {
             std::puts("SKlearn Correctness Test...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("sklearn_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/sklearn_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
                 auto answerCsvPath = testModelsDir + "/" + modelName + ".answer.csv";
@@ -196,11 +198,9 @@ namespace Treehierarchy
         int VerifySklearn(const VerifyFilter &filter)
         {
             int failures = 0;
-            auto [testModelsDir, models] = VerifyModels(filter, "sklearn_models", modelNames, GetRepoPath());
+            auto [testModelsDir, models] = SelectedModels("sklearn_models", modelNames, GetRepoPath());
             for (auto &modelName : models)
             {
-                if (!InCsvList(filter.models, modelName))
-                    continue;
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
                 auto answerCsvPath = testModelsDir + "/" + modelName + ".answer.csv";
@@ -260,9 +260,9 @@ namespace Treehierarchy
         void DumpSKlearnLLVMIR()
         {
             std::puts("Dumping SKlearn LLVMIR...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("sklearn_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/sklearn_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto dumpFileName =  GetRepoPath() + "/skll/" + modelName + ".ll";
 

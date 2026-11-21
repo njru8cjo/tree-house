@@ -13,7 +13,9 @@ namespace Treehierarchy
 {
     namespace test
     {    
-        const std::string modelNames[] = {"abalone", "airline", "airline-ohe", "covtype", "epsilon", "letters", "higgs", "year_prediction_msd"};
+        // Regression set in data/; the full benchmark suite is the separate tree-bench
+        // repo (run it with --data-dir=../tree-bench).
+        const std::string modelNames[] = {"abalone", "covtype", "higgs", "lgbm_electricity", "catboost_gas_drift_small"};
         const int32_t NUM_RUNS = 500;
 
         static std::string GetRepoPath()
@@ -112,9 +114,9 @@ namespace Treehierarchy
         {
             std::puts("Running Without Optimize...");
             int counter = 0;
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {if (++counter > 5) break;
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
 
@@ -128,9 +130,9 @@ namespace Treehierarchy
         void RunXGBoostSwapOptimizeTests()
         {
             std::puts("Running Swap Optimize...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -145,9 +147,9 @@ namespace Treehierarchy
         void RunXGBoostFlintOptimizeTests()
         {
             std::puts("Running Flint Optimize...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
 
@@ -163,9 +165,9 @@ namespace Treehierarchy
         {
             std::puts("Running Hoisting Optimize...");
             int counter = 0;
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {if (++counter > 5) break;
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -182,9 +184,9 @@ namespace Treehierarchy
         {
             std::puts("Running Ordering Optimize...");
             int counter = 0;
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {if (++counter > 5) break;
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -201,9 +203,9 @@ namespace Treehierarchy
         {
             std::puts("Running Three Optimize...");
             int counter = 0;
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {if (++counter > 5) break;
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -222,9 +224,9 @@ namespace Treehierarchy
         {
             std::puts("Running No Hosting Optimize...");
             int counter = 0;
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {if (++counter > 5) break;
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -244,9 +246,9 @@ namespace Treehierarchy
         {
             std::puts("Running No Ordering Optimize...");
             int counter = 0;
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {if (++counter > 5) break;
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -266,9 +268,9 @@ namespace Treehierarchy
         {
             std::puts("Running Optimize...");
             int counter = 0;
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {if (++counter > 5) break;
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -288,9 +290,9 @@ namespace Treehierarchy
         void RunXGBoostCorrectnessTests()
         {
             std::puts("XGBoost Correctness Test...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -313,11 +315,9 @@ namespace Treehierarchy
         int VerifyXGBoost(const VerifyFilter &filter)
         {
             int failures = 0;
-            auto [testModelsDir, models] = VerifyModels(filter, "xgb_models", modelNames, GetRepoPath());
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
             for (auto &modelName : models)
             {
-                if (!InCsvList(filter.models, modelName))
-                    continue;
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
@@ -376,9 +376,9 @@ namespace Treehierarchy
         void DumpXGBoostLLVMIR()
         {
             std::puts("Dumping XGBoost LLVMIR...");
-            for (auto modelName : modelNames)
+            auto [testModelsDir, models] = SelectedModels("xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
             {
-                auto testModelsDir = GetRepoPath() + "/data/xgb_models";
                 auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
                 auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
                 auto dumpFileName =  GetRepoPath() + "/xgll/" + modelName + ".ll";

@@ -15,18 +15,35 @@ install), configure with `-DTREE_ENABLE_CAPI_TEST=OFF`.
 # Pass unit tests (lit + FileCheck, one file per pass in test/Tree)
 cmake --build build --target check-tree
 
-# End-to-end: compile every model under every pass configuration, run it on
+# End-to-end: compile each model under every pass configuration, run it on
 # the test set and compare with the reference answers. Exits non-zero on any
-# mismatch. Optional filters: --verify=xgboost|sklearn, --models=a,b,
+# mismatch. Filters: --verify=xgboost|sklearn,
 # --configs=none,swap,flint,swap-flint,inline,inline-ra,inline-ra-flint,
 #           dedupe,flint-dedupe,full,reorder-feature,reorder-threshold
 # --out=<dir> dumps raw predictions, to diff two builds bit-for-bit.
-# --data-dir=<dir> verifies every model in <dir>/xgb_models and
-#   <dir>/sklearn_models instead (e.g. --data-dir=../tree-bench).
 ./build/bin/frontend --verify
 ```
 `--correctness` is kept for compatibility, but it relies on `assert` and
 checks nothing in release (`NDEBUG`) builds; use `--verify`.
+
+## Models and benchmarks
+`data/` holds a small regression set (XGBoost: abalone, covtype, higgs, and
+LightGBM / CatBoost models converted to XGBoost JSON; sklearn: adult, satlog)
+that every frontend mode uses by default.
+
+The benchmark suite (the larger original models such as letters, airline and
+epsilon, plus newer XGBoost, RandomForest, LightGBM, CatBoost and
+HistGradientBoosting models) lives in the separate `tree-bench` repo. Every
+mode (`--verify`, `--xgboostBench`, `--sklearnBench`, `--correctness`,
+`--dump`) accepts:
+- `--data-dir=<dir>`: use every model in `<dir>/xgb_models` and
+  `<dir>/sklearn_models` instead of `data/`;
+- `--models=a,b`: only these models.
+
+```bash
+./build/bin/frontend --verify --data-dir=../tree-bench --models=letters,jannis
+./build/bin/frontend --xgboostBench --data-dir=../tree-bench
+```
 
 ## Passes
 | Pass | Option(s) | What it does |

@@ -8,9 +8,7 @@
 // reference answers explicitly, and can dump the raw prediction vectors so two
 // builds (e.g. before/after a refactor) can be compared bit-for-bit.
 
-#include <algorithm>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -18,6 +16,7 @@
 #include <vector>
 
 #include "jsonparser.h"
+#include "models.h"
 
 namespace Treehierarchy
 {
@@ -26,33 +25,8 @@ namespace Treehierarchy
         struct VerifyFilter
         {
             std::string outDir;  // Where to dump raw predictions ("" = don't dump).
-            std::string models;  // Comma separated list of model names ("" = all).
             std::string configs; // Comma separated list of config names ("" = all).
-            std::string dataDir; // Root with xgb_models/ and sklearn_models/ ("" = repo data/).
         };
-
-        // The models to verify and the directory holding them. With the default
-        // data directory this is the built-in model list; with --data-dir it is
-        // every <name>.json in <dataDir>/<subdir> (e.g. models from tree-bench).
-        template <size_t N>
-        inline std::pair<std::string, std::vector<std::string>>
-        VerifyModels(const VerifyFilter &filter, const std::string &subdir, const std::string (&builtin)[N],
-                     const std::string &repoPath)
-        {
-            std::vector<std::string> names;
-            if (filter.dataDir.empty())
-            {
-                names.assign(builtin, builtin + N);
-                return {repoPath + "/data/" + subdir, names};
-            }
-            std::string dir = filter.dataDir + "/" + subdir;
-            std::error_code ec;
-            for (auto &entry : std::filesystem::directory_iterator(dir, ec))
-                if (entry.path().extension() == ".json")
-                    names.push_back(entry.path().stem().string());
-            std::sort(names.begin(), names.end());
-            return {dir, names};
-        }
 
         struct VerifyConfig
         {
@@ -60,17 +34,6 @@ namespace Treehierarchy
             BuildOptions option;
             bool needsProfile; // Configs that use probabilities need the .prob.csv (XGBoost).
         };
-
-        inline bool InCsvList(const std::string &list, const std::string &name)
-        {
-            if (list.empty())
-                return true;
-            std::stringstream ss(list);
-            for (std::string item; std::getline(ss, item, ',');)
-                if (item == name)
-                    return true;
-            return false;
-        }
 
         inline std::vector<VerifyConfig> GetVerifyConfigs()
         {
