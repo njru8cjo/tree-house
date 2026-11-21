@@ -165,6 +165,7 @@ namespace Treehierarchy
             if (failed(pm.run(m_module)))
             {
                 llvm::errs() << "Failed to execute pass manager\n";
+                m_loweringFailed = true;
             }//return m_module; // Temp: for testing
             /*std::error_code ec;
             llvm::raw_fd_ostream filestream("/home/ywshao/hello2.mlir", ec);
@@ -191,12 +192,14 @@ namespace Treehierarchy
             if (failed(applyPartialConversion(m_module, target, std::move(patterns))))
             {
                 llvm::errs() << "Decision forest lowering pass failed\n";
+                m_loweringFailed = true;
             }
 
             return m_module;
         }
 
         size_t getForestClassNum() { return m_forest->GetClassNum(); }
+        bool loweringFailed() const { return m_loweringFailed; }
 
     protected:
         BuildOptions m_option;
@@ -206,6 +209,7 @@ namespace Treehierarchy
         MLIRContext m_context;
         OpBuilder m_builder;
         ModuleOp m_module;
+        bool m_loweringFailed = false;
 
         virtual void CreatePredictFunction() = 0;
         virtual void CreateLeafNode(Value result, DecisionTree::Node node) = 0;

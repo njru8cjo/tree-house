@@ -4,6 +4,7 @@
 
 #include "csvreader.h"
 #include "maintest.h"
+#include "verify.h"
 #include "modulerunner.h"
 #include "sklearnparser.h"
 
@@ -190,6 +191,70 @@ namespace Treehierarchy
                 verifySKlearnResult(parser, testCsvPath, answerCsvPath);
                 std::cout << "Testing model: " << modelName << " success\n";
             }
+        }
+
+        int VerifySklearn(const VerifyFilter &filter)
+        {
+            int failures = 0;
+            auto [testModelsDir, models] = VerifyModels(filter, "sklearn_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
+            {
+                if (!InCsvList(filter.models, modelName))
+                    continue;
+                auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
+                auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
+                auto answerCsvPath = testModelsDir + "/" + modelName + ".answer.csv";
+
+                utils::CSVReader testCaseReader(testCsvPath);
+                std::vector<std::vector<float>> inputData;
+                for (size_t i = 0; i < testCaseReader.GetRowNum(); i++)
+                {
+                    auto row = testCaseReader.GetRowOfType<float>(i);
+                    row.erase(row.begin());
+                    inputData.push_back(row);
+                }
+                utils::CSVReader answerReader(answerCsvPath);
+                auto epsilon = answerReader.GetRowOfType<float>(0)[0];
+
+                for (auto &config : GetVerifyConfigs())
+                {
+                    if (!InCsvList(filter.configs, config.name))
+                        continue;
+                    auto begin = std::chrono::steady_clock::now();
+                    SklearnParser parser(modelJsonPath, config.option);
+                    parser.ConstructForest();
+                    ModuleOp module = parser.buildHIRModule();
+                    module = parser.lowerToLLVMModule();
+                    if (parser.loweringFailed())
+                    {
+                        ReportVerify("sklearn", modelName, config.name, inputData.size(), inputData.size(), 0);
+                        ++failures;
+                        continue;
+                    }
+                    Execute::ModuleRunner runner(module);
+
+                    auto classNum = parser.getForestClassNum();
+                    std::vector<float> predictions;
+                    predictions.reserve(inputData.size() * classNum);
+                    size_t mismatches = 0;
+                    for (size_t i = 0; i < inputData.size(); i++)
+                    {
+                        std::vector<float> result(classNum, 0);
+                        std::vector<float> answer = answerReader.GetRowOfType<float>(i + 1);
+                        runner.runInference(inputData[i].data(), result.data());
+                        predictions.insert(predictions.end(), result.begin(), result.end());
+                        bool ok = true;
+                        for (size_t x = 0; x < classNum; x++)
+                            ok &= std::abs(answer[x] - result[x]) < epsilon;
+                        mismatches += !ok;
+                    }
+                    double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+                    ReportVerify("sklearn", modelName, config.name, mismatches, inputData.size(), seconds);
+                    DumpPredictions(filter, "sklearn", modelName, config.name, predictions);
+                    failures += mismatches != 0;
+                }
+            }
+            return failures;
         }
 
         void DumpSKlearnLLVMIR()

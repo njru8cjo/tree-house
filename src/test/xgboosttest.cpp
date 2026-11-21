@@ -3,6 +3,7 @@
 #include <filesystem>
 
 #include "maintest.h"
+#include "verify.h"
 #include "modulerunner.h"
 #include "xgboostparser.h"
 
@@ -307,6 +308,69 @@ namespace Treehierarchy
                 verifyXGBoostResult(parser, testCsvPath, answerCsvPath);
                 std::cout << "Testing model: " << modelName << " success\n";
             }
+        }
+
+        int VerifyXGBoost(const VerifyFilter &filter)
+        {
+            int failures = 0;
+            auto [testModelsDir, models] = VerifyModels(filter, "xgb_models", modelNames, GetRepoPath());
+            for (auto &modelName : models)
+            {
+                if (!InCsvList(filter.models, modelName))
+                    continue;
+                auto modelJsonPath = testModelsDir + "/" + modelName + ".json";
+                auto stateCsvPath = testModelsDir + "/" + modelName + ".prob.csv";
+                auto testCsvPath = testModelsDir + "/" + modelName + ".test.csv";
+                auto answerCsvPath = testModelsDir + "/" + modelName + ".answer.csv";
+
+                utils::CSVReader testCaseReader(testCsvPath);
+                std::vector<std::vector<float>> inputData;
+                for (size_t i = 0; i < testCaseReader.GetRowNum(); i++)
+                    inputData.push_back(testCaseReader.GetRowOfType<float>(i));
+                utils::CSVReader answerReader(answerCsvPath);
+                auto epsilon = answerReader.GetRowOfType<float>(0)[0];
+                auto answers = answerReader.GetRowOfType<float>(1);
+
+                for (auto &config : GetVerifyConfigs())
+                {
+                    if (!InCsvList(filter.configs, config.name))
+                        continue;
+                    auto begin = std::chrono::steady_clock::now();
+                    XGBoostParser parser(modelJsonPath, config.option, config.needsProfile ? stateCsvPath : "");
+                    parser.ConstructForest();
+                    ModuleOp module = parser.buildHIRModule();
+                    module = parser.lowerToLLVMModule();
+                    if (parser.loweringFailed())
+                    {
+                        ReportVerify("xgboost", modelName, config.name, inputData.size(), inputData.size(), 0);
+                        ++failures;
+                        continue;
+                    }
+                    Execute::ModuleRunner runner(module);
+
+                    auto classNum = parser.getForestClassNum();
+                    std::vector<float> predictions;
+                    predictions.reserve(inputData.size() * classNum);
+                    size_t mismatches = 0;
+                    for (size_t i = 0; i < inputData.size(); i++)
+                    {
+                        std::vector<float> result(classNum, -1);
+                        runner.runInference(inputData[i].data(), result.data());
+                        predictions.insert(predictions.end(), result.begin(), result.end());
+                        bool ok;
+                        if (classNum > 1)
+                            ok = answers[i] == std::distance(result.begin(), std::max_element(result.begin(), result.end()));
+                        else
+                            ok = std::abs(answers[i] - result[0]) < epsilon;
+                        mismatches += !ok;
+                    }
+                    double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+                    ReportVerify("xgboost", modelName, config.name, mismatches, inputData.size(), seconds);
+                    DumpPredictions(filter, "xgboost", modelName, config.name, predictions);
+                    failures += mismatches != 0;
+                }
+            }
+            return failures;
         }
 
         void DumpXGBoostLLVMIR()

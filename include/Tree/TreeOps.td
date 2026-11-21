@@ -119,20 +119,6 @@ def Tree_IntFeatureOp : Tree_Op<"intFeature",
 
     let extraClassDeclaration = [{
         static void build(OpBuilder &builder, OperationState &odsState,
-                          Value feature, int threshold,
-                          arith::CmpIPredicate predicate,
-                          double trueProbability, double falseProbability,
-                          Block *trueDest, Block *falseDest) {
-            odsState.addOperands(feature);
-            odsState.addAttribute("threshold", builder.getI32IntegerAttr(threshold));
-            odsState.addAttribute("thresholdIndex", builder.getIndexAttr(-1));
-            odsState.addAttribute("predicate", arith::CmpIPredicateAttr::get(builder.getContext(), predicate));
-            odsState.addAttribute("trueProbability", builder.getF64FloatAttr(trueProbability));
-            odsState.addAttribute("falseProbability", builder.getF64FloatAttr(falseProbability));
-            odsState.addSuccessors(trueDest);
-            odsState.addSuccessors(falseDest);
-        }
-        static void build(OpBuilder &builder, OperationState &odsState,
                           Value feature, int64_t featureIndex,
                           LLVM::GlobalOp global) {
             odsState.addOperands(feature);

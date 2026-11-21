@@ -25,6 +25,10 @@ namespace Treehierarchy
         void RunSKlearnCorrectnessTests();
         void DumpSKlearnLLVMIR();
 
+        struct VerifyFilter;
+        int VerifyXGBoost(const VerifyFilter &filter);
+        int VerifySklearn(const VerifyFilter &filter);
+
         void DumpLLVMIRToFile(mlir::ModuleOp module, const std::string& filename);
 
         inline bool FPEqual(float a, float b, float epsilon)

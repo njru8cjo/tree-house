@@ -27,7 +27,7 @@ namespace Treehierarchy
         FunctionType getTreeFunctionType() override {
             Type argType = getPointerType();
             Type resultType = getPointerType();
-            return m_builder.getFunctionType({argType, resultType}, std::nullopt);
+            return m_builder.getFunctionType({argType, resultType}, TypeRange{});
         };
 
         struct Node
@@ -109,7 +109,7 @@ namespace Treehierarchy
         Location loc = m_builder.getUnknownLoc();
 
         //Type argType = getFeaturePointerType();
-        auto functionType = m_builder.getFunctionType({getPointerType(), getPointerType()}, std::nullopt);
+        auto functionType = m_builder.getFunctionType({getPointerType(), getPointerType()}, TypeRange{});
         auto mainFun = m_builder.create<func::FuncOp>(loc, "predict", functionType);
         mainFun.setPublic();
 
@@ -119,7 +119,7 @@ namespace Treehierarchy
         for (size_t i = 0; i < m_forest->GetTreeSize(); i++)
         {
             SmallVector<Value> operands = {callerBlock->getArgument(0), callerBlock->getArgument(1)};
-            m_builder.create<func::CallOp>(loc, StringRef("tree_" + std::to_string(i)), std::nullopt, operands);
+            m_builder.create<func::CallOp>(loc, StringRef("tree_" + std::to_string(i)), TypeRange{}, operands);
         }
 
         m_builder.create<func::ReturnOp>(loc);

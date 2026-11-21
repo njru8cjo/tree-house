@@ -1,7 +1,7 @@
-// RUN: mlir-opt %s --load-pass-plugin=%tree_libs/TreePlugin%shlibext --pass-pipeline="builtin.module(tree-switch-bar-foo)" | FileCheck %s
+// RUN: mlir-opt %s --load-pass-plugin=%tree_libs/TreePlugin%shlibext --pass-pipeline="builtin.module(tree-swap)" | FileCheck %s
 
 module {
-  // CHECK-LABEL: func @foo()
+  // CHECK-LABEL: func @bar()
   func.func @bar() {
     return
   }

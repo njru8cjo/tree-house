@@ -1,6 +1,7 @@
 
 #include <string>
 #include "test/maintest.h"
+#include "test/verify.h"
 
 using namespace Treehierarchy;
 
@@ -63,8 +64,43 @@ bool DumpLLVMIRIfNeeded(int argc, char *argv[]) {
     return false;
 }
 
+// --verify[=xgboost|sklearn] [--models=a,b] [--configs=x,y] [--out=dir] [--data-dir=dir]
+// Returns the number of failing (model, config) pairs, so it can gate CI.
+bool RunVerifyIfNeeded(int argc, char *argv[], int &failures) {
+    std::string suite;
+    bool requested = false;
+    test::VerifyFilter filter;
+    for (int32_t i = 1; i < argc; i++) {
+        std::string arg(argv[i]);
+        auto value = [&](const std::string &prefix) { return arg.substr(prefix.size()); };
+        if (arg == "--verify")
+            requested = true;
+        else if (arg.rfind("--verify=", 0) == 0)
+            requested = true, suite = value("--verify=");
+        else if (arg.rfind("--models=", 0) == 0)
+            filter.models = value("--models=");
+        else if (arg.rfind("--configs=", 0) == 0)
+            filter.configs = value("--configs=");
+        else if (arg.rfind("--out=", 0) == 0)
+            filter.outDir = value("--out=");
+        else if (arg.rfind("--data-dir=", 0) == 0)
+            filter.dataDir = value("--data-dir=");
+    }
+    if (!requested)
+        return false;
+    failures = 0;
+    if (suite.empty() || suite == "xgboost")
+        failures += test::VerifyXGBoost(filter);
+    if (suite.empty() || suite == "sklearn")
+        failures += test::VerifySklearn(filter);
+    std::printf("verify: %d failing (model, config) pair(s)\n", failures);
+    return true;
+}
+
 int main(int argc, char *argv[])
 {
+    if (int failures; RunVerifyIfNeeded(argc, argv, failures))
+        return failures ? 1 : 0;
     if (RunCorrectnessTestIfNeeded(argc, argv))
         return 0;
     else if (RunXGBoostBenchmarksIfNeeded(argc, argv))
