@@ -23,6 +23,7 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <random>
 
 namespace mlir::tree {
 #define GEN_PASS_DEF_TREEREORDER
@@ -235,8 +236,10 @@ std::string shellQuote(StringRef text) {
 }
 
 /// Runs the customized LKH-2 (Distance_SPECIAL reads distribution.txt) in a
-/// private temporary directory. Returns std::nullopt on any failure.
-std::optional<std::vector<size_t>> solveWithLKH(StringRef lkhPath, ArrayRef<const Profile *> profiles) {
+/// private temporary directory. `timeLimit` is in seconds (0: 10 + n / 10).
+/// Returns std::nullopt on any failure.
+std::optional<std::vector<size_t>> solveWithLKH(StringRef lkhPath, unsigned timeLimit,
+                                                ArrayRef<const Profile *> profiles) {
     const size_t n = profiles.size();
     SmallString<128> lkh(lkhPath);
     if (llvm::sys::fs::make_absolute(lkh) || !llvm::sys::fs::can_execute(lkh))
@@ -263,7 +266,7 @@ std::optional<std::vector<size_t>> solveWithLKH(StringRef lkhPath, ArrayRef<cons
             << "POPULATION_SIZE = 3\n"
             << "RECOMBINATION = CLARIST\n"
             << "RUNS = 1\n"
-            << "TIME_LIMIT = " << 10 + n / 10 << '\n';
+            << "TIME_LIMIT = " << (timeLimit ? timeLimit : 10 + n / 10) << '\n';
     }
     {
         // A dummy node at distance 0 to everything turns the TSP tour into a
@@ -317,23 +320,78 @@ std::optional<std::vector<size_t>> solveWithLKH(StringRef lkhPath, ArrayRef<cons
 }
 
 //===----------------------------------------------------------------------===//
+// Baseline orderings
+//===----------------------------------------------------------------------===//
+
+/// Feature with the largest share of the tree's accesses (lowest index on
+/// ties, 0 for a tree without feature accesses).
+uint64_t dominantFeature(const Profile &profile) {
+    uint64_t feature = 0;
+    double best = 0;
+    for (auto it = profile.lower_bound(kFeatureKeyBase); it != profile.end(); ++it)
+        if (it->second > best) {
+            best = it->second;
+            feature = it->first - kFeatureKeyBase;
+        }
+    return feature;
+}
+
+/// Sorts by dominant feature; trees with the same one keep their order.
+std::vector<size_t> orderByDominantFeature(ArrayRef<const Profile *> profiles) {
+    std::vector<size_t> order(profiles.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::vector<uint64_t> features;
+    for (const Profile *profile : profiles)
+        features.push_back(dominantFeature(*profile));
+    std::stable_sort(order.begin(), order.end(), [&](size_t lhs, size_t rhs) { return features[lhs] < features[rhs]; });
+    return order;
+}
+
+std::vector<size_t> orderRandomly(size_t n, std::mt19937 &rng) {
+    std::vector<size_t> order(n);
+    std::iota(order.begin(), order.end(), 0);
+    std::shuffle(order.begin(), order.end(), rng);
+    return order;
+}
+
+//===----------------------------------------------------------------------===//
 // Pass
 //===----------------------------------------------------------------------===//
+
+enum class Strategy { Path, DominantFeature, Random };
+
+std::optional<Strategy> parseStrategy(StringRef name) {
+    if (name == "path")
+        return Strategy::Path;
+    if (name == "dominant-feature")
+        return Strategy::DominantFeature;
+    if (name == "random")
+        return Strategy::Random;
+    return std::nullopt;
+}
 
 class TreeReorder : public impl::TreeReorderBase<TreeReorder> {
 public:
     using impl::TreeReorderBase<TreeReorder>::TreeReorderBase;
 
     void runOnOperation() final {
-        if (!useFeature && !useThreshold)
-            return;
         ModuleOp module = getOperation();
+        std::optional<Strategy> kind = parseStrategy(strategy);
+        if (!kind) {
+            module.emitError("tree-reorder: unknown strategy '")
+                << strategy << "' (expected path, dominant-feature or random)";
+            return signalPassFailure();
+        }
+        if (*kind == Strategy::Path && !useFeature && !useThreshold)
+            return;
         auto predict = module.lookupSymbol<func::FuncOp>(detail::kPredictFuncName);
         if (!predict || predict.isExternal())
             return;
 
-        // Profile every tree function.
-        Profiler profiler(useFeature, useThreshold, isFLIntEnabled);
+        // Profile every tree function. dominant-feature only needs the
+        // feature part, whatever use-feature/use-threshold say.
+        const bool dominant = *kind == Strategy::DominantFeature;
+        Profiler profiler(dominant || useFeature, !dominant && useThreshold, isFLIntEnabled);
         DenseMap<int64_t, func::FuncOp> trees;
         DenseMap<int64_t, Profile> profiles;
         module.walk([&](func::FuncOp funcOp) {
@@ -344,19 +402,31 @@ public:
         });
 
         bool warnedFallback = false;
+        std::mt19937 rng(seed);
         for (Chain &chain : collectChains(predict)) {
-            if (chain.calls.size() < 3)
+            if (chain.calls.size() < 2 || (*kind == Strategy::Path && chain.calls.size() < 3))
                 continue; // Every order of <= 2 trees is the same path.
             SmallVector<const Profile *> chainProfiles;
             for (int64_t index : chain.treeIndices)
                 chainProfiles.push_back(&profiles[index]); // Empty profile if the callee is external.
 
-            std::optional<std::vector<size_t>> order = solveWithLKH(lkhPath, chainProfiles);
-            if (!order) {
-                if (!warnedFallback && !lkhPath.empty() && llvm::sys::fs::exists(lkhPath))
-                    module.emitWarning("tree-reorder: LKH at '") << lkhPath << "' failed, using built-in heuristic";
-                warnedFallback = true;
-                order = solveWithHeuristic(chainProfiles);
+            std::optional<std::vector<size_t>> order;
+            switch (*kind) {
+            case Strategy::DominantFeature:
+                order = orderByDominantFeature(chainProfiles);
+                break;
+            case Strategy::Random:
+                order = orderRandomly(chain.calls.size(), rng);
+                break;
+            case Strategy::Path:
+                order = solveWithLKH(lkhPath, lkhTimeLimit, chainProfiles);
+                if (!order) {
+                    if (!warnedFallback && !lkhPath.empty() && llvm::sys::fs::exists(lkhPath))
+                        module.emitWarning("tree-reorder: LKH at '") << lkhPath << "' failed, using built-in heuristic";
+                    warnedFallback = true;
+                    order = solveWithHeuristic(chainProfiles);
+                }
+                break;
             }
             // Position i of the chain now evaluates tree chain[order[i]].
             for (auto [call, position] : llvm::zip_equal(chain.calls, *order))

@@ -40,15 +40,20 @@ mode (`--verify`, `--xgboostBench`, `--sklearnBench`, `--correctness`,
   `<dir>/sklearn_models` instead of `data/`;
 - `--models=a,b`: only these models.
 
+`--reorder-strategy=path|dominant-feature|random` (with `--reorder-seed=N`)
+switches the tree-reorder ordering wherever reordering is enabled, e.g. to
+benchmark the baselines.
+
 ```bash
 ./build/bin/frontend --verify --data-dir=../tree-bench --models=letters,jannis
 ./build/bin/frontend --xgboostBench --data-dir=../tree-bench
+./build/bin/frontend --xgboostBench --reorder-strategy=random --reorder-seed=1
 ```
 
 ## Passes
 | Pass | Option(s) | What it does |
 |---|---|---|
-| `tree-reorder` | `use-feature`, `use-threshold`, `is-flint-enabled`, `lkh-path` | Orders trees so similar trees run back to back (LKH-2 if available, otherwise built-in NN + 2-opt) |
+| `tree-reorder` | `use-feature`, `use-threshold`, `is-flint-enabled`, `lkh-path`, `lkh-time-limit`, `strategy`, `seed` | Orders trees so similar trees run back to back (LKH-2 if available, otherwise built-in NN + 2-opt). `strategy=dominant-feature` / `random` are baselines |
 | `tree-inline` | `pinning-amount` | After `inline`: loads the hottest features once at the top of `predict` |
 | `tree-swap` | | Makes the likely successor the fall-through |
 | `tree-flint` | | Float comparisons as integer comparisons |

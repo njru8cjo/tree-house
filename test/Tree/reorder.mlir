@@ -1,5 +1,8 @@
 // RUN: tree-opt %s --tree-reorder="use-feature=true lkh-path=" | FileCheck %s
 // RUN: tree-opt %s --tree-reorder | FileCheck %s --check-prefix=NOOP
+// RUN: tree-opt %s --tree-reorder="strategy=dominant-feature" | FileCheck %s --check-prefix=DOMINANT
+// RUN: tree-opt %s --tree-reorder="strategy=random seed=1" | FileCheck %s --check-prefix=RANDOM
+// RUN: not tree-opt %s --tree-reorder="strategy=bogus" 2>&1 | FileCheck %s --check-prefix=BAD
 
 // tree_0 and tree_2 read feature 0, tree_1 and tree_3 read feature 1, so the
 // built-in solver groups them pairwise. The call sites are re-targeted (the
@@ -18,6 +21,20 @@
 // CHECK-NEXT: %[[S2:.*]] = arith.addf %[[S1]], %[[R2]]
 // CHECK-NEXT: %[[R3:.*]] = call @tree_3
 // CHECK-NEXT: arith.addf %[[S2]], %[[R3]]
+
+// dominant-feature needs no use-* option: trees are stably sorted by the
+// feature they read most (0, 0, 1, 1).
+// DOMINANT-LABEL: func.func @predict
+// DOMINANT: call @tree_0
+// DOMINANT: call @tree_2
+// DOMINANT: call @tree_1
+// DOMINANT: call @tree_3
+
+// random permutes the calls (the exact order depends on the standard library).
+// RANDOM-LABEL: func.func @predict
+// RANDOM-COUNT-4: call @tree_
+
+// BAD: error: tree-reorder: unknown strategy 'bogus'
 
 // Without use-feature/use-threshold the pass is a no-op.
 // NOOP: call @tree_0

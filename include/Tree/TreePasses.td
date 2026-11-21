@@ -41,8 +41,12 @@ def TreeReorder : Pass<"tree-reorder", "::mlir::ModuleOp"> {
     built-in nearest-neighbour + 2-opt heuristic is used. Function definitions
     are finally moved to follow the new call order.
 
-    The pass is a no-op unless at least one of `use-feature` or
-    `use-threshold` is set.
+    `strategy` selects the ordering:
+      * `path` (default): the similarity path above. A no-op unless at least
+        one of `use-feature` or `use-threshold` is set.
+      * `dominant-feature`: baseline that sorts the trees of each chain by
+        the feature they access most (ties keep the original order).
+      * `random`: baseline that shuffles each chain with a fixed `seed`.
   }];
   let options = [
     Option<"isFLIntEnabled", "is-flint-enabled", "bool", /*default=*/"false",
@@ -55,7 +59,13 @@ def TreeReorder : Pass<"tree-reorder", "::mlir::ModuleOp"> {
            "tree-lowering runs with threshold ordering).">,
     Option<"lkhPath", "lkh-path", "std::string", /*default=*/"\"./LKH\"",
            "Path of the customized LKH-2 executable. If it is not an "
-           "executable file the built-in heuristic is used.">
+           "executable file the built-in heuristic is used.">,
+    Option<"lkhTimeLimit", "lkh-time-limit", "unsigned", /*default=*/"1",
+           "LKH search time limit in seconds (0: 10 + #trees / 10).">,
+    Option<"strategy", "strategy", "std::string", /*default=*/"\"path\"",
+           "Ordering: path, dominant-feature or random.">,
+    Option<"seed", "seed", "unsigned", /*default=*/"0",
+           "Random seed for strategy=random.">
   ];
 }
 
