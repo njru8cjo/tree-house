@@ -3,6 +3,7 @@
 config.llvm_tools_dir = lit_config.substitute("@LLVM_TOOLS_DIR@")
 config.mlir_obj_dir = "@MLIR_BINARY_DIR@"
 config.enable_bindings_python = @MLIR_ENABLE_BINDINGS_PYTHON@
+config.tree_enable_capi_test = @TREE_ENABLE_CAPI_TEST@
 config.tree_obj_root = "@TREE_BINARY_DIR@"
 config.llvm_shlib_ext = "@SHLIBEXT@"
 

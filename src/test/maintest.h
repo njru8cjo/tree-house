@@ -9,6 +9,11 @@ namespace Treehierarchy
         void RunXGBoostNonOptimizeTests();
         void RunXGBoostSwapOptimizeTests();
         void RunXGBoostFlintOptimizeTests();
+        void RunXGBoostHoistingOptimizeTests();
+        void RunXGBoostOrderingOptimizeTests();
+        void RunXGBoostThreeOptimizeTests();
+        void RunXGBoostNoHostingOptimizeTests();
+        void RunXGBoostNoOrderingOptimizeTests();
         void RunXGBoostOptimizeTests();
         void RunXGBoostCorrectnessTests();
         void DumpXGBoostLLVMIR();
@@ -19,6 +24,10 @@ namespace Treehierarchy
         void RunSKlearnOptimizeTests();
         void RunSKlearnCorrectnessTests();
         void DumpSKlearnLLVMIR();
+
+        struct VerifyFilter;
+        int VerifyXGBoost(const VerifyFilter &filter);
+        int VerifySklearn(const VerifyFilter &filter);
 
         void DumpLLVMIRToFile(mlir::ModuleOp module, const std::string& filename);
 
